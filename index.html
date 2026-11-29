@@ -14,9 +14,10 @@
   header p{font-size:13px;color:#aaa;margin-top:4px}
   .badge{display:inline-block;background:#00ff88;color:#000;padding:4px 12px;border-radius:20px;font-weight:bold;font-size:12px;margin-top:8px}
   #wrap{position:relative;width:100%;max-width:720px;margin:15px auto}
-  video{width:100%;border-radius:12px;border:2px solid #00ff88;background:#000;min-height:250px}
+  video{width:100%;border-radius:12px;border:2px solid #00ff88;background:#000;min-height:250px;object-fit:cover}
   canvas{position:absolute;top:0;left:0;width:100%;height:100%}
-  button{background:#00ff88;border:none;padding:12px 22px;border-radius:8px;font-weight:bold;font-size:16px;cursor:pointer}
+  button{background:#00ff88;border:none;padding:12px 18px;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;margin:5px}
+  button.switch{background:#fff;color:#000}
   #status{margin:10px;font-size:14px;color:#00ff88}
   #count{font-size:18px;font-weight:bold}
   footer{padding:15px;color:#888;font-size:12px}
@@ -27,53 +28,77 @@
   <h1>👁️ GHANI AI TRACKER</h1>
   <p>Created by <b>Abdullah Ghani</b> | Nickname: <b>GHANI</b></p>
   <p>Ethical Hacker | AI Person Tracking Tool</p>
-  <div class="badge">LIVE TRACKING • 100% FREE</div>
+  <div class="badge">LIVE TRACKING • BACK CAMERA</div>
 </header>
 <div id="wrap">
   <video id="video" autoplay muted playsinline></video>
   <canvas id="canvas"></canvas>
 </div>
 <button id="startBtn" onclick="startApp()">▶ START CAMERA</button>
-<div id="status">Button dabao, camera permission Allow karna</div>
+<button class="switch" onclick="switchCamera()">🔄 CAMERA BADLO</button>
+<div id="status">Button dabao, Back Camera khulega</div>
 <div id="count">Persons Detected: 0</div>
+<div style="font-size:12px;color:#888;margin:5px">Tip: Thora door ho ke kharay ho, roshni me, tab box aayega</div>
 <footer>Made by <b>GHANI</b> - Abdullah Ghani | Ethical Hacker</footer>
 <script>
-let model, video = document.getElementById('video');
+let model, stream, video = document.getElementById('video');
 let canvas = document.getElementById('canvas');
 let ctx = canvas.getContext('2d');
+let useFront = false;
+let started = false;
+
 async function startApp(){
+  if(started) return;
+  started = true;
   document.getElementById('status').innerText = "Camera maang raha hun... Allow dabao";
-  try{
-    let stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
-    video.srcObject = stream;
-    document.getElementById('status').innerText = "Camera ON! Ab Model load ho raha hai...";
-    video.onloadedmetadata = async () => {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      model = await cocoSsd.load();
-      document.getElementById('status').innerText = "✅ LIVE - Tracking Start!";
-      detect();
-    };
-  }catch(e){
-    document.getElementById('status').innerText = "❌ Camera Error: " + e.message + " - File ko https:// pe kholo, content:// pe nahi chalega";
-    alert("Bhai file ko aise mat kholo. Isko Vercel pe daal ke https link se kholo tab camera chalega!");
-  }
+  await openCamera();
+  document.getElementById('status').innerText = "Camera ON! Model load ho raha hai... 10 sec wait karo";
+  model = await cocoSsd.load();
+  document.getElementById('status').innerText = "✅ LIVE - Ab Tracking Ho Rahi Hai!";
+  detect();
 }
+
+async function openCamera(){
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  try{
+    // Pehle Back Camera try karo
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode: useFront ? "user" : { exact: "environment" } },
+      audio:false
+    });
+  }catch(e){
+    // Agar back na mile to koi bhi camera le lo
+    stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+  }
+  video.srcObject = stream;
+  await new Promise(r=> video.onloadedmetadata = r);
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+}
+
+async function switchCamera(){
+  useFront = !useFront;
+  document.getElementById('status').innerText = "Camera badal raha hun...";
+  await openCamera();
+  document.getElementById('status').innerText = "✅ Camera Badal Gaya!";
+}
+
 async function detect(){
+  if(!model) return;
   const predictions = await model.detect(video);
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  let persons = predictions.filter(p => p.class === 'person');
+  let persons = predictions.filter(p => p.class === 'person' && p.score > 0.4);
   document.getElementById('count').innerText = "Persons Detected: " + persons.length;
   persons.forEach((p, i) => {
     let [x,y,w,h] = p.bbox;
     let color = i % 2 === 0 ? '#00ff88' : '#ff2d95';
-    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(x,y,w,h);
-    ctx.fillStyle = color; ctx.fillRect(x, y-28, 90, 28);
-    ctx.fillStyle = '#000'; ctx.font = 'bold 16px Arial';
-    ctx.fillText('ID ' + (i+1) + ' ' + Math.round(p.score*100)+'%', x+5, y-8);
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.strokeRect(x,y,w,h);
+    ctx.fillStyle = color; ctx.fillRect(x, y-30, 110, 30);
+    ctx.fillStyle = '#000'; ctx.font = 'bold 18px Arial';
+    ctx.fillText('PERSON ' + (i+1) + ' ' + Math.round(p.score*100)+'%', x+5, y-8);
   });
   requestAnimationFrame(detect);
 }
 </script>
 </body>
-</html>
+ </html>
